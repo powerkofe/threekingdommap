@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Three Kingdoms — Interactive Timeline Map</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=IM+Fell+English:ital@0;1&display=swap');
+
+:root {
+  --bg: #080604;
+  --gold: #d4aa50;
+  --parchment: #c8aa7a;
+  --panel: rgba(12,9,6,0.96);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--parchment);
+  font-family: 'Cinzel', serif;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+header {
+  text-align: center;
+  padding: 0.5rem 1rem 0.4rem;
+  border-bottom: 1px solid rgba(212,170,80,0.22);
+  background: radial-gradient(ellipse at top, rgba(212,170,80,0.07) 0%, transparent 70%);
+  flex-shrink: 0;
+}
+header h1 {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: clamp(0.95rem, 2.2vw, 1.75rem);
+  color: var(--gold);
+  text-shadow: 0 0 28px rgba(212,170,80,0.4);
+  letter-spacing: 0.08em;
+}
+header p {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  color: rgba(200,170,122,0.55);
+  font-size: 0.75rem;
+}
+
+.body-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* MAP */
+.map-wrap {
+  flex: 1;
+  position: relative;
+  background: #06080d;
+  overflow: hidden;
+  border-right: 1px solid rgba(212,170,80,0.15);
+}
+#chinaMap { width:100%; height:100%; }
+
+/* RIGHT PANEL */
+.right-panel {
+  width: 305px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  overflow: hidden;
+}
+.panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.9rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212,170,80,0.25) transparent;
+}
+.era-badge {
+  display: inline-block;
+  background: rgba(212,170,80,0.1);
+  border: 1px solid rgba(212,170,80,0.32);
+  padding: 2px 9px;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 0.5rem;
+}
+.era-title {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 0.85rem;
+  color: var(--gold);
+  line-height: 1.3;
+  margin-bottom: 0.6rem;
+}
+.era-desc {
+  font-family: 'IM Fell English', serif;
+  font-size: 0.78rem;
+  line-height: 1.58;
+  color: rgba(200,170,122,0.8);
+  margin-bottom: 0.9rem;
+}
+.sec-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: 0.6;
+  border-bottom: 1px solid rgba(212,170,80,0.16);
+  padding-bottom: 0.28rem;
+  margin-bottom: 0.55rem;
+}
+.prob-bars { display:flex; flex-direction:column; gap:0.5rem; margin-bottom:0.9rem; }
+.prob-row  { display:flex; flex-direction:column; gap:2px; }
+.prob-hdr  { display:flex; justify-content:space-between; }
+.prob-name { font-size:0.63rem; letter-spacing:0.05em; font-weight:600; }
+.prob-pct  { font-family:'IM Fell English',serif; font-size:0.72rem; font-weight:bold; }
+.prob-track{ height:4px; background:rgba(255,255,255,0.05); border-radius:2px; overflow:hidden; }
+.prob-fill { height:100%; border-radius:2px; transition:width 0.7s cubic-bezier(.4,0,.2,1); }
+
+.map-legend  { display:flex; flex-direction:column; gap:0.3rem; margin-bottom:0.9rem; }
+.leg-row     { display:flex; align-items:center; gap:0.45rem; font-size:0.6rem; letter-spacing:0.04em; }
+.leg-swatch  { width:12px; height:12px; border-radius:2px; flex-shrink:0; }
+
+.icon-legend { display:flex; flex-direction:column; gap:0.28rem; }
+.icon-row    { display:flex; align-items:center; gap:0.45rem; font-size:0.6rem; font-family:'IM Fell English',serif; }
+.icon-sym    { font-style:normal; font-size:0.88rem; width:22px; text-align:center; }
+
+.nav-row {
+  display:flex; gap:0.45rem;
+  padding:0.6rem 0.9rem;
+  border-top:1px solid rgba(212,170,80,0.13);
+  flex-shrink:0;
+}
+.nav-btn {
+  flex:1; padding:0.38rem;
+  background:rgba(212,170,80,0.07);
+  border:1px solid rgba(212,170,80,0.25);
+  color:var(--gold);
+  font-family:'Cinzel',serif;
+  font-size:0.6rem; letter-spacing:0.1em;
+  cursor:pointer; transition:background 0.2s;
+  text-transform:uppercase;
+}
+.nav-btn:hover  { background:rgba(212,170,80,0.16); }
+.nav-btn:disabled { opacity:0.25; cursor:default; }
+
+/* TIMELINE */
+.timeline-bar {
+  flex-shrink:0;
+  background:rgba(6,4,2,0.98);
+  border-top:1px solid rgba(212,170,80,0.2);
+  padding:0.55rem 2rem 0.7rem;
+}
+.tl-hint {
+  display:flex; justify-content:space-between;
+  margin-bottom:0.3rem;
+}
+.tl-hint span {
+  font-size:0.52rem;
+  color:rgba(212,170,80,0.38);
+  letter-spacing:0.05em;
+}
+
+.tl-outer {
+  position:relative;
+  height:52px;
+}
+/* The horizontal line underneath all dots */
+.tl-line {
+  position:absolute;
+  top:15px; left:0; right:0;
+  height:2px;
+  background:linear-gradient(90deg, transparent, rgba(212,170,80,0.4) 8%, rgba(212,170,80,0.4) 92%, transparent);
+}
+/* Filled progress */
+.tl-progress {
+  position:absolute;
+  top:15px; left:0;
+  height:2px;
+  background:var(--gold);
+  box-shadow:0 0 8px var(--gold);
+  transition:width 0.45s ease;
+  pointer-events:none;
+}
+/* Row of nodes: use flex so they space evenly */
+.tl-nodes {
+  position:absolute;
+  top:0; left:0; right:0; bottom:0;
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+}
+.tl-node {
+  display:flex; flex-direction:column; align-items:center;
+  cursor:pointer;
+  transition:transform 0.18s;
+  flex:1;
+  min-width:0;
+}
+.tl-node:hover { transform:translateY(-2px); }
+.tl-dot {
+  width:11px; height:11px;
+  border-radius:50%;
+  border:2px solid rgba(212,170,80,0.42);
+  background:#080604;
+  margin-top:10px;
+  transition:all 0.25s;
+  flex-shrink:0;
+  position:relative; z-index:2;
+}
+.tl-node.active .tl-dot {
+  background:var(--gold);
+  border-color:var(--gold);
+  box-shadow:0 0 10px var(--gold);
+  transform:scale(1.4);
+}
+.tl-node:not(.active):hover .tl-dot {
+  border-color:var(--gold);
+  background:rgba(212,170,80,0.28);
+}
+.tl-year {
+  font-size:0.5rem;
+  color:rgba(212,170,80,0.5);
+  margin-top:5px;
+  white-space:nowrap;
+  text-align:center;
+}
+.tl-node.active .tl-year { color:var(--gold); font-weight:600; }
+.tl-name {
+  font-family:'IM Fell English',serif;
+  font-size:0.48rem;
+  color:rgba(200,170,122,0.38);
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  width:100%;
+  padding:0 2px;
+  margin-top:1px;
+}
+.tl-node.active .tl-name { color:rgba(212,170,80,0.68); }
+
+/* TOOLTIP */
+.tip {
+  position:fixed;
+  background:rgba(5,3,2,0.97);
+  border:1px solid var(--gold);
+  padding:0.42rem 0.7rem;
+  font-family:'IM Fell English',serif;
+  font-size:0.76rem;
+  color:var(--parchment);
+  pointer-events:none;
+  z-index:2000;
+  max-width:230px;
+  line-height:1.4;
+  opacity:0;
+  transition:opacity 0.1s;
+}
+.tip.show { opacity:1; }
+.tip-title { color:var(--gold); font-weight:bold; font-size:0.8rem; margin-bottom:2px; }
+.tip-sub   { font-size:0.67rem; opacity:0.72; }
+
+.territory { transition:fill 0.5s ease, stroke 0.5s ease; cursor:pointer; }
+.territory:hover { filter:brightness(1.22); }
+
+@keyframes pulseOut {
+  0%   { opacity:0.55; }
+  100% { opacity:0;    }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>三國志 · Three Kingdoms</h1>
+  <p>The Warlord Era · 184 – 280 AD · Interactive Historical Map</p>
+</header>
+
+<div class="body-row">
+
+  <!-- MAP -->
+  <div class="map-wrap">
+    <svg id="chinaMap" viewBox="0 0 700 600" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <pattern id="seaPat" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect width="24" height="24" fill="#05070c"/>
+          <path d="M0 12 Q6 10 12 12 Q18 14 24 12" fill="none" stroke="rgba(80,120,190,0.055)" stroke-width="1"/>
+        </pattern>
+      </defs>
+
+      <rect width="700" height="600" fill="url(#seaPat)"/>
+
+      <!-- ═══ PROVINCES ═══
+           Laid out geographically:
+           NW=Liang, N=Bing, NE=You
+           central-N=Ji, central=Sili+Yan, E=Xu
+           SW=Yi, central-S=Jing, SE=Yang, far-S=Jiao
+      -->
+
+      <!-- LIANG (NW) -->
+      <polygon id="region-liang" class="territory"
+        points="18,18 155,18 168,88 152,192 88,210 28,175 14,96"
+        fill="rgba(95,75,52,0.42)" stroke="rgba(150,120,70,0.35)" stroke-width="1.5"/>
+      <text x="88" y="108" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(190,160,110,0.65)" pointer-events="none">涼州</text>
+      <text x="88" y="122" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(170,140,90,0.45)" pointer-events="none">Liang</text>
+
+      <!-- BING (N-central) -->
+      <polygon id="region-bing" class="territory"
+        points="155,18 308,14 320,105 302,162 182,168 168,88"
+        fill="rgba(95,75,52,0.42)" stroke="rgba(150,120,70,0.35)" stroke-width="1.5"/>
+      <text x="235" y="92" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(190,160,110,0.65)" pointer-events="none">幷州</text>
+      <text x="235" y="106" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(170,140,90,0.45)" pointer-events="none">Bing</text>
+
+      <!-- YOU (NE) -->
+      <polygon id="region-you" class="territory"
+        points="308,14 555,10 582,98 548,162 348,158 320,105"
+        fill="rgba(95,75,52,0.42)" stroke="rgba(150,120,70,0.35)" stroke-width="1.5"/>
+      <text x="438" y="88" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(190,160,110,0.65)" pointer-events="none">幽州</text>
+      <text x="438" y="102" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(170,140,90,0.45)" pointer-events="none">You</text>
+
+      <!-- JI (Wei heartland, central-N) -->
+      <polygon id="region-ji" class="territory"
+        points="302,162 548,155 565,248 502,288 372,284 305,262 292,210"
+        fill="rgba(60,120,185,0.32)" stroke="rgba(74,144,196,0.52)" stroke-width="2"/>
+      <text x="422" y="222" text-anchor="middle" font-family="Cinzel" font-size="13" fill="rgba(110,175,228,0.82)" pointer-events="none">冀州</text>
+      <text x="422" y="237" text-anchor="middle" font-family="IM Fell English" font-size="9" fill="rgba(110,175,228,0.48)" pointer-events="none">Ji Province</text>
+
+      <!-- SILI / Capital region -->
+      <polygon id="region-sili" class="territory"
+        points="152,192 292,182 305,262 278,325 195,334 138,300 124,242"
+        fill="rgba(175,135,52,0.35)" stroke="rgba(212,170,80,0.52)" stroke-width="2"/>
+      <text x="215" y="258" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(218,185,98,0.82)" pointer-events="none">司隸</text>
+      <text x="215" y="272" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(212,170,80,0.48)" pointer-events="none">Capital Region</text>
+
+      <!-- YAN PROVINCE -->
+      <polygon id="region-yan" class="territory"
+        points="278,262 372,255 392,332 362,390 262,388 228,345 228,298"
+        fill="rgba(60,120,185,0.28)" stroke="rgba(74,144,196,0.48)" stroke-width="1.5"/>
+      <text x="308" y="322" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(110,175,228,0.78)" pointer-events="none">兗州</text>
+      <text x="308" y="336" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(110,175,228,0.42)" pointer-events="none">Yan</text>
+
+      <!-- XU PROVINCE (east) -->
+      <polygon id="region-xu" class="territory"
+        points="372,255 502,248 542,288 558,372 505,425 395,422 362,362 368,298"
+        fill="rgba(60,120,185,0.26)" stroke="rgba(74,144,196,0.45)" stroke-width="1.5"/>
+      <text x="458" y="338" text-anchor="middle" font-family="Cinzel" font-size="12" fill="rgba(110,175,228,0.78)" pointer-events="none">徐州</text>
+      <text x="458" y="352" text-anchor="middle" font-family="IM Fell English" font-size="8.5" fill="rgba(110,175,228,0.42)" pointer-events="none">Xu</text>
+
+      <!-- JING PROVINCE (central-south, contested) -->
+      <polygon id="region-jing" class="territory"
+        points="138,322 262,312 375,322 392,412 352,480 244,498 138,478 105,412 108,358"
+        fill="rgba(175,125,48,0.32)" stroke="rgba(210,158,58,0.52)" stroke-width="2"/>
+      <text x="248" y="402" text-anchor="middle" font-family="Cinzel" font-size="14" fill="rgba(218,175,78,0.82)" pointer-events="none">荊州</text>
+      <text x="248" y="418" text-anchor="middle" font-family="IM Fell English" font-size="9" fill="rgba(210,158,58,0.48)" pointer-events="none">Jing Province</text>
+
+      <!-- YI PROVINCE (Shu, SW) -->
+      <polygon id="region-yi" class="territory"
+        points="18,215 128,196 158,258 148,334 138,445 122,520 55,535 18,500 14,378"
+        fill="rgba(185,65,65,0.3)" stroke="rgba(196,74,74,0.58)" stroke-width="2"/>
+      <text x="78" y="368" text-anchor="middle" font-family="Cinzel" font-size="14" fill="rgba(228,112,112,0.82)" pointer-events="none">益州</text>
+      <text x="78" y="384" text-anchor="middle" font-family="IM Fell English" font-size="9" fill="rgba(196,74,74,0.5)" pointer-events="none">Yi Province</text>
+
+      <!-- YANG PROVINCE (Wu, SE) -->
+      <polygon id="region-yang" class="territory"
+        points="392,390 505,388 605,368 675,412 678,548 578,588 415,582 352,518 350,452"
+        fill="rgba(62,188,62,0.28)" stroke="rgba(74,196,74,0.56)" stroke-width="2"/>
+      <text x="510" y="478" text-anchor="middle" font-family="Cinzel" font-size="14" fill="rgba(112,228,112,0.82)" pointer-events="none">揚州</text>
+      <text x="510" y="494" text-anchor="middle" font-family="IM Fell English" font-size="9" fill="rgba(74,196,74,0.48)" pointer-events="none">Yang Province</text>
+
+      <!-- JIAO PROVINCE (far south) -->
+      <polygon id="region-jiao" class="territory"
+        points="138,492 244,478 352,492 350,565 292,592 168,592 95,562 102,522"
+        fill="rgba(62,188,62,0.2)" stroke="rgba(74,196,74,0.36)" stroke-width="1.5"/>
+      <text x="228" y="542" text-anchor="middle" font-family="Cinzel" font-size="10" fill="rgba(112,228,112,0.68)" pointer-events="none">交州 Jiao</text>
+
+      <!-- RIVERS -->
+      <path d="M 28,242 Q 95,222 165,222 Q 235,222 292,210 Q 355,196 425,190 Q 488,184 548,180"
+        fill="none" stroke="rgba(130,165,255,0.35)" stroke-width="3" stroke-linecap="round"/>
+      <text x="490" y="175" font-family="Cinzel" font-size="8" fill="rgba(130,165,255,0.48)" text-anchor="middle">黃河  Yellow R.</text>
+
+      <path d="M 48,438 Q 125,422 195,428 Q 272,435 352,422 Q 422,408 498,398 Q 568,388 645,398"
+        fill="none" stroke="rgba(130,165,255,0.35)" stroke-width="3" stroke-linecap="round"/>
+      <text x="578" y="393" font-family="Cinzel" font-size="8" fill="rgba(130,165,255,0.48)" text-anchor="middle">長江  Yangtze</text>
+
+      <!-- CITIES -->
+      <!-- Luoyang -->
+      <circle cx="222" cy="262" r="5.5" fill="#d4aa50" stroke="#050302" stroke-width="1.5"/>
+      <text x="232" y="258" font-family="Cinzel" font-size="8.5" fill="#d4aa50">洛陽 Luoyang</text>
+      <!-- Chang'an -->
+      <circle cx="144" cy="250" r="4.5" fill="#d4aa50" stroke="#050302" stroke-width="1.5"/>
+      <text x="115" y="242" font-family="Cinzel" font-size="7.5" fill="rgba(212,170,80,0.78)" text-anchor="middle">長安</text>
+      <text x="115" y="252" font-family="Cinzel" font-size="6.5" fill="rgba(212,170,80,0.55)" text-anchor="middle">Chang'an</text>
+      <!-- Ye (Wei) -->
+      <circle cx="385" cy="225" r="5.5" fill="rgba(74,144,196,0.88)" stroke="#050302" stroke-width="1.5"/>
+      <text x="398" y="220" font-family="Cinzel" font-size="8.5" fill="rgba(112,175,228,0.88)">鄴 Ye</text>
+      <!-- Xuchang -->
+      <circle cx="315" cy="302" r="4.5" fill="rgba(74,144,196,0.78)" stroke="#050302" stroke-width="1.5"/>
+      <text x="328" y="298" font-family="Cinzel" font-size="7.5" fill="rgba(112,175,228,0.78)">許昌 Xuchang</text>
+      <!-- Chengdu -->
+      <circle cx="78" cy="418" r="5.5" fill="rgba(196,74,74,0.88)" stroke="#050302" stroke-width="1.5"/>
+      <text x="92" y="412" font-family="Cinzel" font-size="8.5" fill="rgba(228,112,112,0.88)">成都</text>
+      <text x="92" y="424" font-family="Cinzel" font-size="7" fill="rgba(228,112,112,0.68)">Chengdu</text>
+      <!-- Jianye (Wu) -->
+      <circle cx="522" cy="428" r="5.5" fill="rgba(74,196,74,0.88)" stroke="#050302" stroke-width="1.5"/>
+      <text x="535" y="422" font-family="Cinzel" font-size="8.5" fill="rgba(112,228,112,0.88)">建業</text>
+      <text x="535" y="434" font-family="Cinzel" font-size="7" fill="rgba(112,228,112,0.68)">Jianye</text>
+      <!-- Xiangyang -->
+      <circle cx="262" cy="385" r="3.5" fill="rgba(200,165,78,0.65)" stroke="#050302" stroke-width="1"/>
+      <text x="248" y="378" font-family="Cinzel" font-size="7" fill="rgba(200,165,78,0.62)" text-anchor="middle">Xiangyang</text>
+      <!-- Hanzhong -->
+      <circle cx="148" cy="340" r="3.5" fill="rgba(200,165,78,0.65)" stroke="#050302" stroke-width="1"/>
+      <text x="168" y="335" font-family="Cinzel" font-size="7" fill="rgba(200,165,78,0.62)">Hanzhong</text>
+
+      <!-- EVENT MARKERS (JS-populated) -->
+      <g id="event-markers"></g>
+
+      <!-- Compass -->
+      <g transform="translate(655,38)" opacity="0.52">
+        <circle r="19" fill="rgba(0,0,0,0.38)" stroke="rgba(212,170,80,0.55)" stroke-width="0.8"/>
+        <text x="0" y="-7"  text-anchor="middle" font-family="Cinzel" font-size="6.5" fill="var(--gold)">北 N</text>
+        <text x="0" y="13"  text-anchor="middle" font-family="Cinzel" font-size="6.5" fill="var(--gold)">南 S</text>
+        <text x="-13" y="3" text-anchor="middle" font-family="Cinzel" font-size="6.5" fill="var(--gold)">西</text>
+        <text x="13"  y="3" text-anchor="middle" font-family="Cinzel" font-size="6.5" fill="var(--gold)">東</text>
+        <line x1="0" y1="-14" x2="0" y2="14" stroke="rgba(212,170,80,0.4)" stroke-width="0.7"/>
+        <line x1="-14" y1="0" x2="14" y2="0" stroke="rgba(212,170,80,0.4)" stroke-width="0.7"/>
+      </g>
+
+      <!-- Era stamp -->
+      <text id="era-stamp" x="350" y="595" text-anchor="middle"
+        font-family="Cinzel Decorative" font-size="10"
+        fill="rgba(212,170,80,0.16)" letter-spacing="2"></text>
+    </svg>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="panel-scroll">
+      <div class="era-badge"  id="eraYear">—</div>
+      <div class="era-title"  id="eraTitle">—</div>
+      <div class="era-desc"   id="eraDesc">—</div>
+
+      <div class="sec-label">Probability of Unifying China</div>
+      <div class="prob-bars" id="probBars"></div>
+
+      <div class="sec-label">Territory Colors</div>
+      <div class="map-legend">
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(60,120,185,0.5);border:1px solid rgba(74,144,196,0.8)"></div>Cao Wei 曹魏</div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(185,65,65,0.5);border:1px solid rgba(196,74,74,0.8)"></div>Shu Han 蜀漢</div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(62,188,62,0.5);border:1px solid rgba(74,196,74,0.8)"></div>Eastern Wu 東吳</div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(212,170,80,0.5);border:1px solid rgba(212,170,80,0.85)"></div>Jin Dynasty 晉</div>
+        <div class="leg-row"><div class="leg-swatch" style="background:rgba(185,148,68,0.5);border:1px solid rgba(212,170,80,0.55)"></div>Han / Neutral</div>
+      </div>
+
+      <div class="sec-label">Map Icon Guide</div>
+      <div class="icon-legend">
+        <div class="icon-row"><span class="icon-sym">⚔</span>Major battle — hover for details</div>
+        <div class="icon-row"><span class="icon-sym">★</span>Capital / political event</div>
+        <div class="icon-row"><span class="icon-sym">🔥</span>City sacked / army destroyed</div>
+        <div class="icon-row"><span class="icon-sym">✦</span>Death of key figure</div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="nav-btn" id="prevBtn" onclick="navigate(-1)">◀ Prev Era</button>
+      <button class="nav-btn" id="nextBtn" onclick="navigate(1)">Next Era ▶</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TIMELINE -->
+<div class="timeline-bar">
+  <div class="tl-hint">
+    <span>184 AD — Yellow Turban Rebellion</span>
+    <span>Click a node or use ← → arrow keys</span>
+    <span>280 AD — Jin Unification</span>
+  </div>
+  <div class="tl-outer">
+    <div class="tl-line"></div>
+    <div class="tl-progress" id="tlProgress" style="width:0%"></div>
+    <div class="tl-nodes" id="tlNodes"></div>
+  </div>
+</div>
+
+<!-- Tooltip -->
+<div class="tip" id="tip">
+  <div class="tip-title" id="tipTitle"></div>
+  <div class="tip-sub"   id="tipSub"></div>
+</div>
+
+<script>
+const ERAS = [
+  {
+    year:"184 AD", shortYear:"184", shortTitle:"Yellow Turbans",
+    title:"Yellow Turban Rebellion",
+    desc:"Zhang Jiao led hundreds of thousands in revolt: 'The Azure Sky has perished — the Yellow Sky shall rise!' Emperor Ling dispatched generals across China to crush the uprising. Though defeated militarily, the crisis forced the court to grant provincial governors independent armies. Regional warlords would never relinquish that power. The age of unified Han rule was effectively over.",
+    factions:[
+      {name:"Han Dynasty", color:"#c49a4a", pct:78},
+      {name:"Yellow Turbans", color:"#8a7a50", pct:12},
+      {name:"Regional Lords", color:"#7a6a5a", pct:10}
+    ],
+    events:[
+      {x:330,y:278,type:"battle",label:"Yellow Turban Campaigns",sub:"184 AD — Suppressed across the Central Plains"},
+      {x:222,y:262,type:"capital",label:"Han Court at Luoyang",sub:"Emperor Ling dispatches armies nationwide"}
+    ],
+    reg:{liang:"han",bing:"han",you:"han",ji:"han",sili:"han",yan:"han",xu:"han",jing:"han",yi:"han",yang:"han",jiao:"han"}
+  },
+  {
+    year:"189–191 AD", shortYear:"189", shortTitle:"Dong Zhuo",
+    title:"Dong Zhuo Seizes Power",
+    desc:"Emperor Ling died. General Dong Zhuo marched into Luoyang, deposed Emperor Shao, and enthroned the puppet Emperor Xian. He burned Luoyang and relocated the capital to Chang'an. A coalition of warlords rose against him — Sun Jian drove Dong Zhuo out in 191, and Lü Bu assassinated Dong Zhuo in 192. But the Han court was shattered beyond recovery, leaving China's power vacuum wide open.",
+    factions:[
+      {name:"Han / Dong Zhuo", color:"#c49a4a", pct:42},
+      {name:"Anti-Dong Coalition", color:"#8a9a4a", pct:40},
+      {name:"Other Warlords", color:"#7a6a5a", pct:18}
+    ],
+    events:[
+      {x:222,y:262,type:"fire",label:"Luoyang Burned",sub:"189 AD — Dong Zhuo sacks the Han capital"},
+      {x:144,y:250,type:"capital",label:"New Capital: Chang'an",sub:"190 AD — Emperor Xian relocated west under duress"},
+      {x:340,y:278,type:"battle",label:"Coalition Uprising",sub:"190–191 AD — Yuan Shao leads warlords against Dong Zhuo"}
+    ],
+    reg:{liang:"neutral",bing:"neutral",you:"neutral",ji:"neutral",sili:"neutral",yan:"neutral",xu:"neutral",jing:"neutral",yi:"neutral",yang:"neutral",jiao:"neutral"}
+  },
+  {
+    year:"192–199 AD", shortYear:"196", shortTitle:"Warlords",
+    title:"Warlord Fragmentation",
+    desc:"China fractured into a dozen competing powers. Cao Cao absorbed Yellow Turban rebels and took Emperor Xian under his protection at Xuchang in 196 — gaining moral authority. He eliminated rivals: Lü Bu captured and executed in 198. Yuan Shao dominated the north. Yuan Shu's self-proclamation as emperor in 197 alienated all allies; he died abandoned in 199. The contest narrowed toward two giants: Cao Cao vs. Yuan Shao.",
+    factions:[
+      {name:"Cao Cao", color:"#4a90c4", pct:33},
+      {name:"Yuan Shao", color:"#8a9a4a", pct:30},
+      {name:"Sun Ce / Liu Biao", color:"#4ac44a", pct:22},
+      {name:"Others", color:"#7a6a5a", pct:15}
+    ],
+    events:[
+      {x:315,y:302,type:"capital",label:"Xuchang — Imperial Court",sub:"196 AD — Cao Cao controls Emperor Xian"},
+      {x:435,y:302,type:"battle",label:"Lü Bu Captured & Executed",sub:"198 AD — Cao Cao eliminates a dangerous rival"},
+      {x:385,y:230,type:"capital",label:"Yuan Shao Controls the North",sub:"Ye city — dominant force north of Yellow River"}
+    ],
+    reg:{liang:"neutral",bing:"neutral",you:"neutral",ji:"neutral",sili:"han",yan:"wei",xu:"wei",jing:"neutral",yi:"neutral",yang:"wu",jiao:"neutral"}
+  },
+  {
+    year:"200 AD", shortYear:"200", shortTitle:"Guandu",
+    title:"Battle of Guandu",
+    desc:"Yuan Shao massed over 100,000 troops on the Yellow River's north bank. Cao Cao held the south with far fewer men but superior logistics. In a daring night raid, Cao Cao burned Yuan Shao's massive supply depot at Wuchao — collapsing Yuan Shao's army in panic. Yuan Shao died in 202. His sons turned on each other; Cao Cao absorbed the entire north by 207. The Central Plains were now firmly his.",
+    factions:[
+      {name:"Cao Cao (Wei)", color:"#4a90c4", pct:55},
+      {name:"Sun Quan (Wu)", color:"#4ac44a", pct:22},
+      {name:"Liu Biao / Others", color:"#7a6a5a", pct:23}
+    ],
+    events:[
+      {x:388,y:218,type:"battle",label:"Battle of Guandu ⭐",sub:"200 AD — Decisive Wei victory; Yuan family collapses"},
+      {x:400,y:235,type:"fire",label:"Wuchao Supply Depot Burned",sub:"Night raid destroys Yuan Shao's 100,000-strong army"}
+    ],
+    reg:{liang:"neutral",bing:"neutral",you:"neutral",ji:"neutral",sili:"wei",yan:"wei",xu:"wei",jing:"neutral",yi:"neutral",yang:"wu",jiao:"neutral"}
+  },
+  {
+    year:"208 AD", shortYear:"208", shortTitle:"Red Cliffs",
+    title:"Battle of Red Cliffs",
+    desc:"Cao Cao swept south with a massive fleet to crush Sun Quan and Liu Bei. On the Yangtze at Red Cliffs, Wu admiral Zhou Yu and Shu strategist Zhuge Liang coordinated a devastating fire attack. Fireships engulfed Cao Cao's chained fleet in a catastrophic inferno. Cao Cao retreated north having lost tens of thousands. This battle permanently prevented Wei from unifying China by force, fixing the three-way split for decades.",
+    factions:[
+      {name:"Cao Cao (Wei)", color:"#4a90c4", pct:45},
+      {name:"Sun Quan (Wu)", color:"#4ac44a", pct:32},
+      {name:"Liu Bei (Shu)", color:"#c44a4a", pct:20},
+      {name:"Others", color:"#7a6a5a", pct:3}
+    ],
+    events:[
+      {x:308,y:452,type:"fire",label:"Battle of Red Cliffs 赤壁",sub:"208 AD — Cao Cao's fleet destroyed; Wei retreats north"},
+      {x:268,y:385,type:"battle",label:"Wei Advance Halted",sub:"South of the Yangtze — beyond Wei's permanent reach"}
+    ],
+    reg:{liang:"wei",bing:"wei",you:"wei",ji:"wei",sili:"wei",yan:"wei",xu:"wei",jing:"contested",yi:"neutral",yang:"wu",jiao:"wu"}
+  },
+  {
+    year:"214–219 AD", shortYear:"214", shortTitle:"Shu Rises",
+    title:"Liu Bei Takes the West",
+    desc:"Liu Bei secured Jing Province then swept into the Sichuan basin, taking Chengdu from Liu Zhang in 214. Zhuge Liang administered the wealthy province. In 219, Guan Yu launched a northern campaign that shocked Wei — but Wu's Lu Meng struck Jing from behind. Guan Yu was captured and executed. The three-way territorial division now crystallized around natural barriers: mountains, plains, and the Yangtze River.",
+    factions:[
+      {name:"Cao Cao (Wei)", color:"#4a90c4", pct:44},
+      {name:"Liu Bei (Shu)", color:"#c44a4a", pct:30},
+      {name:"Sun Quan (Wu)", color:"#4ac44a", pct:24},
+      {name:"Others", color:"#7a6a5a", pct:2}
+    ],
+    events:[
+      {x:78,y:418,type:"capital",label:"Chengdu Taken",sub:"214 AD — Shu Han's capital established in Sichuan"},
+      {x:265,y:388,type:"battle",label:"Guan Yu's Northern Push",sub:"219 AD — Threatens Wei; floods battlefield at Fanliang"},
+      {x:252,y:448,type:"fire",label:"Jing Province Falls to Wu",sub:"219 AD — Guan Yu captured and executed"}
+    ],
+    reg:{liang:"wei",bing:"wei",you:"wei",ji:"wei",sili:"wei",yan:"wei",xu:"wei",jing:"contested",yi:"shu",yang:"wu",jiao:"wu"}
+  },
+  {
+    year:"220–229 AD", shortYear:"220", shortTitle:"Three Kingdoms",
+    title:"Three Kingdoms Proclaimed",
+    desc:"Cao Cao died in 220; his son Cao Pi forced Emperor Xian to abdicate and founded Cao Wei. Liu Bei countered by proclaiming himself Emperor of Han (Shu Han) in 221. His vengeful Eastern Campaign against Wu was catastrophically defeated by Lu Xun at Xiaoting (222); Liu Bei died in 223. Sun Quan proclaimed Emperor of Wu in 229. Three formal kingdoms now divided China — a balance maintained by mutual deterrence.",
+    factions:[
+      {name:"Cao Wei", color:"#4a90c4", pct:50},
+      {name:"Shu Han", color:"#c44a4a", pct:22},
+      {name:"Eastern Wu", color:"#4ac44a", pct:26},
+      {name:"Others", color:"#7a6a5a", pct:2}
+    ],
+    events:[
+      {x:315,y:302,type:"capital",label:"Wei Proclaimed",sub:"220 AD — Cao Pi ends Han dynasty; founds Cao Wei"},
+      {x:78,y:418,type:"capital",label:"Shu Han Proclaimed",sub:"221 AD — Liu Bei claims Han legitimacy in Chengdu"},
+      {x:415,y:472,type:"battle",label:"Battle of Xiaoting",sub:"221–222 AD — Wu crushes Shu; Liu Bei dies in 223"},
+      {x:522,y:428,type:"capital",label:"Wu Proclaimed",sub:"229 AD — Sun Quan becomes Emperor of Wu at Jianye"}
+    ],
+    reg:{liang:"wei",bing:"wei",you:"wei",ji:"wei",sili:"wei",yan:"wei",xu:"wei",jing:"wu",yi:"shu",yang:"wu",jiao:"wu"}
+  },
+  {
+    year:"228–234 AD", shortYear:"228", shortTitle:"N. Expeditions",
+    title:"Zhuge Liang's Northern Expeditions",
+    desc:"Chancellor Zhuge Liang launched five Northern Expeditions from Shu against Wei, advancing through Qishan. His Memorial on Going to War is a Chinese literary classic. The campaigns were undone by logistics and Wei's defensive depth. Ma Su's catastrophic loss at Jieting in 228 cost Shu the initiative. Zhuge Liang died in camp at Wuzhangyuan in 234, exhausted. Shu never again came so close to recovering the north.",
+    factions:[
+      {name:"Cao Wei", color:"#4a90c4", pct:57},
+      {name:"Eastern Wu", color:"#4ac44a", pct:23},
+      {name:"Shu Han", color:"#c44a4a", pct:18},
+      {name:"Others", color:"#7a6a5a", pct:2}
+    ],
+    events:[
+      {x:145,y:285,type:"battle",label:"Qishan — Northern Expeditions",sub:"228–234 AD — Five campaigns into Wei territory via Hanzhong"},
+      {x:182,y:262,type:"fire",label:"Jieting — Ma Su's Defeat",sub:"228 AD — Shu loses strategic foothold; Zhuge furious"},
+      {x:158,y:242,type:"death",label:"Wuzhangyuan — Zhuge Liang Dies",sub:"234 AD — Shu's greatest strategist dies; Wei breathes again"}
+    ],
+    reg:{liang:"wei",bing:"wei",you:"wei",ji:"wei",sili:"wei",yan:"wei",xu:"wei",jing:"wu",yi:"shu",yang:"wu",jiao:"wu"}
+  },
+  {
+    year:"249–263 AD", shortYear:"249", shortTitle:"Shu Falls",
+    title:"Sima Yi & the Fall of Shu",
+    desc:"In 249, Sima Yi seized Wei in the Gaopingling Coup, eliminating Cao Shuang. The Sima clan now controlled Wei in all but name. Jiang Wei led futile northern campaigns for Shu. In 263, Wei invaded Shu from three directions simultaneously. General Deng Ai made an audacious crossing of the 'impassable' Yinping cliffs — appearing before Chengdu with a small force. Liu Shan surrendered without a fight. Shu Han extinguished after 43 years.",
+    factions:[
+      {name:"Cao Wei (Sima)", color:"#4a90c4", pct:72},
+      {name:"Eastern Wu", color:"#4ac44a", pct:27},
+      {name:"Shu Han", color:"#c44a4a", pct:1}
+    ],
+    events:[
+      {x:385,y:232,type:"battle",label:"Gaopingling Coup",sub:"249 AD — Sima Yi seizes Wei; Cao Shuang executed"},
+      {x:108,y:395,type:"battle",label:"Deng Ai Crosses Yinping",sub:"263 AD — Impossible mountain route bypasses Shu defenses"},
+      {x:78,y:418,type:"fire",label:"Chengdu Surrenders",sub:"263 AD — Shu Han extinguished; Liu Shan surrenders"}
+    ],
+    reg:{liang:"wei",bing:"wei",you:"wei",ji:"wei",sili:"wei",yan:"wei",xu:"wei",jing:"wu",yi:"wei",yang:"wu",jiao:"wu"}
+  },
+  {
+    year:"265–280 AD", shortYear:"265", shortTitle:"Jin Unifies",
+    title:"Jin Unifies China",
+    desc:"Sima Yan forced the last Wei emperor to abdicate in 266, founding the Jin dynasty. Only Wu remained. Jin spent years building a massive river fleet. In 280, the fleet descended the Yangtze, overwhelming Wu's defenses. The last Wu emperor Sun Hao surrendered. China was reunified for the first time in a century — though Jin's peace proved tragically short, collapsing into the catastrophic Sixteen Kingdoms by 304 AD.",
+    factions:[
+      {name:"Jin Dynasty", color:"#d4aa50", pct:96},
+      {name:"Eastern Wu", color:"#4ac44a", pct:4}
+    ],
+    events:[
+      {x:385,y:232,type:"capital",label:"Jin Dynasty Founded",sub:"266 AD — Sima Yan ends Wei; proclaims Jin empire"},
+      {x:558,y:448,type:"battle",label:"Jin Fleet Destroys Wu Navy",sub:"280 AD — Yangtze fleet sweeps aside all resistance"},
+      {x:522,y:428,type:"fire",label:"Sun Hao Surrenders",sub:"280 AD — Wu falls; China reunified under Jin"}
+    ],
+    reg:{liang:"jin",bing:"jin",you:"jin",ji:"jin",sili:"jin",yan:"jin",xu:"jin",jing:"jin",yi:"jin",yang:"jin",jiao:"jin"}
+  }
+];
+
+const RC = {
+  han:      {fill:"rgba(185,148,65,0.36)",  stroke:"rgba(212,170,80,0.55)"},
+  wei:      {fill:"rgba(60,120,185,0.38)",  stroke:"rgba(74,144,196,0.72)"},
+  shu:      {fill:"rgba(185,65,65,0.38)",   stroke:"rgba(196,74,74,0.72)"},
+  wu:       {fill:"rgba(62,188,62,0.35)",   stroke:"rgba(74,196,74,0.68)"},
+  jin:      {fill:"rgba(212,170,80,0.45)",  stroke:"rgba(212,170,80,0.85)"},
+  neutral:  {fill:"rgba(85,65,48,0.32)",    stroke:"rgba(110,88,62,0.3)"},
+  contested:{fill:"rgba(195,138,48,0.35)",  stroke:"rgba(215,158,58,0.62)"},
+};
+const REGION_IDS = ["liang","bing","you","ji","sili","yan","xu","jing","yi","yang","jiao"];
+
+const EV_CFG = {
+  battle: {sym:"⚔", bg:"rgba(255,55,28,0.14)",  border:"rgba(255,75,45,0.65)",  sz:13},
+  fire:   {sym:"🔥",bg:"rgba(255,115,0,0.14)",   border:"rgba(255,135,18,0.65)", sz:13},
+  capital:{sym:"★", bg:"rgba(255,215,48,0.14)",  border:"rgba(255,220,58,0.65)", sz:13},
+  death:  {sym:"✦", bg:"rgba(175,128,218,0.14)", border:"rgba(175,128,218,0.58)",sz:12},
+};
+
+let cur = 0;
+const tip = document.getElementById('tip');
+
+function buildTimeline() {
+  const cont = document.getElementById('tlNodes');
+  cont.innerHTML = '';
+  ERAS.forEach((e,i) => {
+    const n = document.createElement('div');
+    n.className = 'tl-node'+(i===0?' active':'');
+    n.innerHTML = `<div class="tl-dot"></div><div class="tl-year">${e.shortYear}</div><div class="tl-name">${e.shortTitle}</div>`;
+    n.onclick = ()=>setEra(i);
+    cont.appendChild(n);
+  });
+}
+
+function setEra(i) {
+  cur = i;
+  const era = ERAS[i];
+
+  // Timeline
+  document.querySelectorAll('.tl-node').forEach((n,j)=>n.classList.toggle('active',j===i));
+  document.getElementById('tlProgress').style.width = (i/(ERAS.length-1)*100)+'%';
+
+  // Panel text
+  document.getElementById('eraYear').textContent  = era.year;
+  document.getElementById('eraTitle').textContent = era.title;
+  document.getElementById('eraDesc').textContent  = era.desc;
+
+  // Prob bars
+  const bars = document.getElementById('probBars');
+  bars.innerHTML='';
+  era.factions.forEach(f=>{
+    const r=document.createElement('div'); r.className='prob-row';
+    r.innerHTML=`<div class="prob-hdr"><span class="prob-name" style="color:${f.color}">${f.name}</span><span class="prob-pct" style="color:${f.color}">${f.pct}%</span></div><div class="prob-track"><div class="prob-fill" style="background:${f.color};width:0%"></div></div>`;
+    bars.appendChild(r);
+    setTimeout(()=>r.querySelector('.prob-fill').style.width=f.pct+'%',55);
+  });
+
+  // Map regions
+  REGION_IDS.forEach(rid=>{
+    const owner=era.reg[rid]||'neutral';
+    const c=RC[owner]||RC.neutral;
+    const el=document.getElementById('region-'+rid);
+    if(el){el.style.fill=c.fill;el.style.stroke=c.stroke;}
+  });
+
+  // Event markers
+  const em=document.getElementById('event-markers');
+  em.innerHTML='';
+  (era.events||[]).forEach(ev=>{
+    const cfg=EV_CFG[ev.type]||EV_CFG.battle;
+    const ns='http://www.w3.org/2000/svg';
+
+    const g=document.createElementNS(ns,'g');
+    g.setAttribute('transform',`translate(${ev.x},${ev.y})`);
+    g.style.cursor='pointer';
+
+    // Background circle
+    const bg=document.createElementNS(ns,'circle');
+    bg.setAttribute('r','15');
+    bg.setAttribute('fill',cfg.bg);
+    bg.setAttribute('stroke',cfg.border);
+    bg.setAttribute('stroke-width','1.5');
+    g.appendChild(bg);
+
+    // Icon
+    const ico=document.createElementNS(ns,'text');
+    ico.setAttribute('text-anchor','middle');
+    ico.setAttribute('dominant-baseline','central');
+    ico.setAttribute('font-size',cfg.sz);
+    ico.setAttribute('y','1');
+    ico.textContent=cfg.sym;
+    g.appendChild(ico);
+
+    // Animated pulse ring using animateTransform
+    const pulseCir=document.createElementNS(ns,'circle');
+    pulseCir.setAttribute('r','15');
+    pulseCir.setAttribute('fill','none');
+    pulseCir.setAttribute('stroke',cfg.border);
+    pulseCir.setAttribute('stroke-width','1');
+    const animOp=document.createElementNS(ns,'animate');
+    animOp.setAttribute('attributeName','opacity');
+    animOp.setAttribute('values','0.6;0');
+    animOp.setAttribute('dur','2s');
+    animOp.setAttribute('repeatCount','indefinite');
+    const animR=document.createElementNS(ns,'animate');
+    animR.setAttribute('attributeName','r');
+    animR.setAttribute('values','15;28');
+    animR.setAttribute('dur','2s');
+    animR.setAttribute('repeatCount','indefinite');
+    pulseCir.appendChild(animOp);
+    pulseCir.appendChild(animR);
+    g.appendChild(pulseCir);
+
+    g.addEventListener('mouseenter', e=>{
+      document.getElementById('tipTitle').textContent=ev.label;
+      document.getElementById('tipSub').textContent=ev.sub;
+      tip.classList.add('show');
+    });
+    g.addEventListener('mouseleave',()=>tip.classList.remove('show'));
+    g.addEventListener('mousemove', e=>{
+      tip.style.left=(e.clientX+14)+'px';
+      tip.style.top=(e.clientY-50)+'px';
+    });
+    em.appendChild(g);
+  });
+
+  // Era stamp watermark
+  document.getElementById('era-stamp').textContent=era.year+' · '+era.title.toUpperCase();
+
+  // Nav
+  document.getElementById('prevBtn').disabled=i===0;
+  document.getElementById('nextBtn').disabled=i===ERAS.length-1;
+}
+
+function navigate(d){const n=cur+d;if(n>=0&&n<ERAS.length)setEra(n);}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight')navigate(1);if(e.key==='ArrowLeft')navigate(-1);});
+
+buildTimeline();
+setEra(0);
+</script>
+</body>
+</html>
